@@ -1,0 +1,144 @@
+### Microsoft GraphRAG 설정
+### vLLM OpenAI 호환 엔드포인트 사용
+### https://microsoft.github.io/graphrag/config/yaml/
+
+### LLM 설정 ###
+completion_models:
+  default_completion_model:
+    model_provider: openai
+    model: ${LLM_MODEL_NAME}
+    api_base: ${LLM_BASE_URL}
+    auth_method: api_key
+    api_key: ${LLM_API_KEY}
+    model_supports_json: true
+    max_tokens: 16384
+    temperature: 0
+    request_timeout: 300
+    tokens_per_minute: 0        # 0 = 무제한 (vLLM이므로 rate limit 불필요)
+    requests_per_minute: 0      # 0 = 무제한
+    concurrent_requests: 5      # vLLM 동시 요청 수 (서버 성능에 따라 조절)
+    retry:
+      type: exponential_backoff
+      max_retries: 5
+
+embedding_models:
+  default_embedding_model:
+    model_provider: openai
+    model: ${EMBEDDING_MODEL_NAME}
+    api_base: ${EMBEDDING_BASE_URL}
+    auth_method: api_key
+    api_key: ${EMBEDDING_API_KEY}
+    tokens_per_minute: 0
+    requests_per_minute: 0
+    concurrent_requests: 10
+    call_args:
+      encoding_format: float    # vLLM은 None을 거부하므로 명시적으로 float 지정
+      dimensions: 1536          # MRL 설정에 맞는 임베딩 차원
+    retry:
+      type: exponential_backoff
+      max_retries: 5
+
+### 입력 설정 ###
+input:
+  type: text
+
+chunking:
+  type: tokens
+  size: 1200
+  overlap: 100
+  encoding_model: o200k_base
+
+### 저장소 설정 ###
+input_storage:
+  type: file
+  base_dir: "input"
+
+output_storage:
+  type: file
+  base_dir: "output"
+
+reporting:
+  type: file
+  base_dir: "logs"
+
+cache:
+  type: json
+  storage:
+    type: file
+    base_dir: "cache"
+
+vector_store:
+  type: lancedb
+  db_uri: output/lancedb
+
+### 워크플로우 설정 ###
+
+embed_text:
+  embedding_model_id: default_embedding_model
+
+extract_graph:
+  completion_model_id: default_completion_model
+  prompt: "prompts/extract_graph.txt"
+  # 국회 속기록 도메인에 맞는 엔티티 타입
+  entity_types:
+    - person           # 인물 (국회의원, 증인, 참고인, 검사 등)
+    - organization     # 조직 (정당, 위원회, 정부기관, 검찰청 등)
+    - legislation      # 법률/법안 (국회법, 검찰개혁법안 등)
+    - legal_case       # 사건/의혹 (관봉권 띠지 사건, 대북송금 사건 등)
+    - hearing          # 청문회/회의
+    - evidence         # 증거물 (관봉권, 녹취록, 현금 등)
+    - event            # 사건/이벤트
+  max_gleanings: 1
+
+summarize_descriptions:
+  completion_model_id: default_completion_model
+  prompt: "prompts/summarize_descriptions.txt"
+  max_length: 500
+
+extract_graph_nlp:
+  text_analyzer:
+    extractor_type: regex_english
+
+cluster_graph:
+  max_cluster_size: 10
+
+extract_claims:
+  enabled: false
+  completion_model_id: default_completion_model
+  prompt: "prompts/extract_claims.txt"
+  description: "국회 속기록에서 발견되는 주장, 사실관계, 의혹 등"
+  max_gleanings: 1
+
+community_reports:
+  completion_model_id: default_completion_model
+  graph_prompt: "prompts/community_report_graph.txt"
+  text_prompt: "prompts/community_report_text.txt"
+  max_length: 2000
+  max_input_length: 8000
+
+snapshots:
+  graphml: true       # 그래프 시각화용 GraphML 저장
+  embeddings: false
+
+### 쿼리 설정 ###
+local_search:
+  completion_model_id: default_completion_model
+  embedding_model_id: default_embedding_model
+  prompt: "prompts/local_search_system_prompt.txt"
+
+global_search:
+  completion_model_id: default_completion_model
+  map_prompt: "prompts/global_search_map_system_prompt.txt"
+  reduce_prompt: "prompts/global_search_reduce_system_prompt.txt"
+  knowledge_prompt: "prompts/global_search_knowledge_system_prompt.txt"
+
+drift_search:
+  completion_model_id: default_completion_model
+  embedding_model_id: default_embedding_model
+  prompt: "prompts/drift_search_system_prompt.txt"
+  reduce_prompt: "prompts/drift_search_reduce_prompt.txt"
+
+basic_search:
+  completion_model_id: default_completion_model
+  embedding_model_id: default_embedding_model
+  prompt: "prompts/basic_search_system_prompt.txt"

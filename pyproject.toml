@@ -1,11 +1,12 @@
 [project]
 name = "ms-graphrag-260210"
-version = "0.1.0"
-description = "Build knowledge graphs from unstructured text using neo4j-graphrag and store in Neo4j"
+version = "0.2.0"
+description = "Microsoft GraphRAG 기반 지식그래프 구축 및 질의 시스템"
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
+    "graphrag>=3.0.1",
     "neo4j>=6.1.0",
-    "neo4j-graphrag[openai]>=1.13.0",
+    "pandas>=2.3.3",
     "python-dotenv>=1.2.1",
 ]
